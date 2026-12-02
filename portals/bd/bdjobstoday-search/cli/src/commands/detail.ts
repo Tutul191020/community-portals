@@ -42,6 +42,10 @@ export async function runDetail(opts: DetailOpts): Promise<number> {
       return 1
     }
     const detail = stripInvisible(parseJobDetail(html, id))
+    if (!detail.isActive) {
+      writeError(`Job ${id} not found`, "NOT_FOUND")
+      return 1
+    }
 
     if (opts.format === "plain") {
       process.stdout.write(renderPlain(detail) + "\n")
