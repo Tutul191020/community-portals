@@ -11,7 +11,7 @@ export interface CLIResult {
 
 /** Run the real CLI with network blocked, so only argument handling is exercised. */
 export async function runCLI(args: string[]): Promise<CLIResult> {
-  const proc = Bun.spawn(["bun", "run", "--preload", NO_NETWORK, CLI_PATH, ...args], {
+  const proc = Bun.spawn([process.execPath, "run", "--preload", NO_NETWORK, CLI_PATH, ...args], {
     stdout: "pipe",
     stderr: "pipe",
   });
