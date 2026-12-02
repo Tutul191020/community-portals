@@ -19,10 +19,10 @@ describe("parseJobDetail", () => {
 
   test("keeps the circular's own requirement text as the description", async () => {
     const d = parseJobDetail(await fixture("detail.html"), "294233");
-    if (d.description !== null) {
-      expect(d.description).not.toContain("Organization Information");
-      expect(d.description).not.toContain("PrintView");
-    }
+    expect(d.description).not.toBeNull();
+    expect(d.description).toContain("Photograph");
+    expect(d.description).not.toContain("Organization Information");
+    expect(d.description).not.toContain("PrintView");
   });
 
   test("marks an empty page inactive instead of inventing fields", () => {
