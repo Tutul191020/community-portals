@@ -90,7 +90,7 @@ async function main(): Promise<number> {
     return cmd || flags.help === true || flags.h === true ? 0 : 1
   }
 
-  const known = KNOWN_FLAGS[cmd]
+  const known = Object.prototype.hasOwnProperty.call(KNOWN_FLAGS, cmd) ? KNOWN_FLAGS[cmd] : undefined
   if (!known) {
     writeError(`Unknown command: ${cmd}. Expected "search" or "detail".`, "UNKNOWN_COMMAND")
     return 1
