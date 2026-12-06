@@ -131,18 +131,78 @@ export function stripInvisible<T>(value: T): T {
 
 /**
  * Drop markup a browser never renders - comments, <script>/<style>/<template>
- * blocks, including an unclosed block through the end of the string - before
- * tags are stripped. A plain tag strip keeps their text, which hands the model
- * words the posting's reader never saw.
+ * blocks (including an unclosed block through the end of the string), and
+ * elements hidden by the `hidden` attribute or by inline
+ * `display:none`/`visibility:hidden` - before tags are stripped. A plain tag
+ * strip keeps their text, which hands the model words the posting's reader
+ * never saw.
  *
- * This does not remove text hidden only by CSS or by an attribute
- * (`display:none`, `visibility:hidden`, `hidden`, `aria-hidden`). Those can
- * still reach the output.
+ * `aria-hidden` is intentionally not treated as hidden: it removes text from
+ * the accessibility tree, not from the page.
  */
 export function visibleHtml(html: string): string {
-  return html
+  const withoutNonRendered = html
     .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
     .replace(/<(script|style|template)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, "")
+  return stripHiddenElements(withoutNonRendered)
+}
+
+const VOID_ELEMENTS = new Set([
+  "area", "base", "br", "col", "embed", "hr", "img", "input",
+  "link", "meta", "param", "source", "track", "wbr",
+])
+
+const HIDDEN_ATTRIBUTE = /\shidden(?=[\s=>/])/i
+const HIDDEN_STYLE = /(?:display\s*:\s*none|visibility\s*:\s*hidden)/i
+
+function isHiddenOpenTag(rawTag: string): boolean {
+  if (HIDDEN_ATTRIBUTE.test(rawTag)) return true
+  const style = /style\s*=\s*"([^"]*)"/i.exec(rawTag) ?? /style\s*=\s*'([^']*)'/i.exec(rawTag)
+  return style !== null && HIDDEN_STYLE.test(style[1])
+}
+
+/**
+ * Remove every element whose opening tag marks it hidden, and everything it
+ * contains. Tracks same-name nesting so `<div hidden><div>x</div>y</div>`
+ * drops `y` too; an unterminated hidden element drops the rest of the page.
+ * Other tags are left untouched.
+ */
+export function stripHiddenElements(html: string): string {
+  const tagRe = /<\/?([a-zA-Z][\w:-]*)\b[^>]*>/g
+  let out = ""
+  let cursor = 0
+  let skipTag: string | null = null
+  let depth = 0
+  let m: RegExpExecArray | null
+
+  while ((m = tagRe.exec(html)) !== null) {
+    const raw = m[0]
+    const name = m[1].toLowerCase()
+    const closing = raw.startsWith("</")
+    const voidOrSelfClosing = /\/>$/.test(raw) || VOID_ELEMENTS.has(name)
+
+    if (skipTag === null) {
+      if (!closing && !voidOrSelfClosing && isHiddenOpenTag(raw)) {
+        out += html.slice(cursor, m.index)
+        skipTag = name
+        depth = 1
+      }
+      continue
+    }
+
+    if (name !== skipTag) continue
+    if (closing) {
+      depth--
+      if (depth === 0) {
+        cursor = tagRe.lastIndex
+        skipTag = null
+      }
+    } else if (!voidOrSelfClosing) {
+      depth++
+    }
+  }
+
+  return skipTag === null ? out + html.slice(cursor) : out
 }
 
 const JOB_ANCHOR = /<a\b[^>]*href="[^"]*job_details\.php\?id=(\d+)"[^>]*>([\s\S]*?)<\/a>/gi

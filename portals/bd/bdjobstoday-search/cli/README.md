@@ -7,6 +7,7 @@ sector.
 **Authentication**: none required.
 **Dependencies**: none (plain `bun` + `fetch`). `bun install` only pulls TypeScript
 dev types.
+**Maintained by**: Shariar Islam Tutul ([@Tutul191020](https://github.com/Tutul191020))
 
 > **Personal use only.** This reads a public job board; keep request volume low,
 > don't use it commercially or for bulk data collection, and respect the site's

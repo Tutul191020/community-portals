@@ -28,7 +28,10 @@ function renderPlain(d: ReturnType<typeof parseJobDetail>): string {
   return lines.join("\n")
 }
 
-export async function runDetail(opts: DetailOpts): Promise<number> {
+export async function runDetail(
+  opts: DetailOpts,
+  fetchHtml: (url: string) => Promise<string> = htmlFetch,
+): Promise<number> {
   const id = extractId(opts.input)
   if (!id) {
     writeError(`Not a job id or job_details.php URL: ${opts.input}`, "INVALID_ID")
@@ -36,7 +39,7 @@ export async function runDetail(opts: DetailOpts): Promise<number> {
   }
 
   try {
-    const html = await htmlFetch(`${DETAIL_URL}?id=${id}`)
+    const html = await fetchHtml(`${DETAIL_URL}?id=${id}`)
     if (!html) {
       writeError(`Job ${id} not found`, "NOT_FOUND")
       return 1

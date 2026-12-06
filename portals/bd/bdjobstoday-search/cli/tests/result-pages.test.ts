@@ -4,6 +4,7 @@ import { runSearch } from "../src/commands/search";
 
 const originalFetch = globalThis.fetch;
 const originalWrite = process.stderr.write.bind(process.stderr);
+const originalStdout = process.stdout.write.bind(process.stdout);
 let stderr = "";
 
 function mockFetch(body: string, status = 200): void {
@@ -12,12 +13,14 @@ function mockFetch(body: string, status = 200): void {
     stderr += String(chunk);
     return true;
   }) as typeof process.stderr.write;
+  process.stdout.write = (() => true) as typeof process.stdout.write;
   globalThis.fetch = (async () => new Response(body, { status })) as unknown as typeof fetch;
 }
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
   process.stderr.write = originalWrite;
+  process.stdout.write = originalStdout;
 });
 
 test("runSearch accepts the known no-match page", async () => {

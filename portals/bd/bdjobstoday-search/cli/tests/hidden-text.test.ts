@@ -49,3 +49,26 @@ test("visibleHtml drops template blocks and unclosed script, style and comment b
   expect(out).toContain("Visible");
   expect(out).not.toContain("HIDDEN");
 });
+
+test("visibleHtml drops elements hidden by attribute or inline style, including same-tag nesting", () => {
+  const html =
+    `<p>Visible</p><span hidden>HIDDEN attribute</span>` +
+    `<div style="display:none">HIDDEN css <div>HIDDEN nested</div> HIDDEN tail</div>` +
+    `<p style='visibility:hidden'>HIDDEN visibility</p><p>Also visible</p>`;
+  const out = visibleHtml(html);
+
+  expect(out).toContain("Visible");
+  expect(out).toContain("Also visible");
+  expect(out).not.toContain("HIDDEN");
+});
+
+test("visibleHtml drops the rest of the page after an unterminated hidden element", () => {
+  const out = visibleHtml(`<p>Visible</p><div hidden><p>HIDDEN tail`);
+  expect(out).toContain("Visible");
+  expect(out).not.toContain("HIDDEN");
+});
+
+test("visibleHtml keeps aria-hidden text, which a reader still sees", () => {
+  const out = visibleHtml(`<span aria-hidden="true">Visible to sighted readers</span>`);
+  expect(out).toContain("Visible to sighted readers");
+});
