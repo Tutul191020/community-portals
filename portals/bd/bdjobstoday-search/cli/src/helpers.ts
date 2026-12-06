@@ -152,13 +152,61 @@ const VOID_ELEMENTS = new Set([
   "link", "meta", "param", "source", "track", "wbr",
 ])
 
-const HIDDEN_ATTRIBUTE = /\shidden(?=[\s=>/])/i
 const HIDDEN_STYLE = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\b/i
 
+/**
+ * Read a start tag's attributes, skipping quoted values so text like
+ * `title="a hidden gem"` is never mistaken for an attribute. Boolean
+ * attributes map to "".
+ */
+export function parseAttributes(rawTag: string): Map<string, string> {
+  const attrs = new Map<string, string>()
+  const body = rawTag
+    .replace(/^<\s*\/?\s*[a-zA-Z][\w:-]*/, "")
+    .replace(/\/?>\s*$/, "")
+
+  let i = 0
+  while (i < body.length) {
+    while (i < body.length && /\s/.test(body[i])) i++
+    if (i >= body.length) break
+
+    const nameStart = i
+    while (i < body.length && !/[\s=/>]/.test(body[i])) i++
+    const name = body.slice(nameStart, i).toLowerCase()
+    if (!name) {
+      i++
+      continue
+    }
+
+    while (i < body.length && /\s/.test(body[i])) i++
+    let value = ""
+    if (body[i] === "=") {
+      i++
+      while (i < body.length && /\s/.test(body[i])) i++
+      const quote = body[i]
+      if (quote === '"' || quote === "'") {
+        i++
+        const valueStart = i
+        while (i < body.length && body[i] !== quote) i++
+        value = body.slice(valueStart, i)
+        if (body[i] === quote) i++
+      } else {
+        const valueStart = i
+        while (i < body.length && !/[\s>]/.test(body[i])) i++
+        value = body.slice(valueStart, i)
+      }
+    }
+    attrs.set(name, value)
+  }
+  return attrs
+}
+
 function isHiddenOpenTag(rawTag: string): boolean {
-  if (HIDDEN_ATTRIBUTE.test(rawTag)) return true
-  const style = /style\s*=\s*"([^"]*)"/i.exec(rawTag) ?? /style\s*=\s*'([^']*)'/i.exec(rawTag)
-  return style !== null && HIDDEN_STYLE.test(style[1])
+  const attrs = parseAttributes(rawTag)
+  // The hidden attribute hides an element whatever its value, including "false".
+  if (attrs.has("hidden")) return true
+  const style = attrs.get("style")
+  return typeof style === "string" && HIDDEN_STYLE.test(style)
 }
 
 /**

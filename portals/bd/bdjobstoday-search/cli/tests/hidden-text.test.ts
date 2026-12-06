@@ -63,6 +63,25 @@ test("visibleHtml drops elements hidden by attribute or inline style, including 
   expect(out).not.toContain("HIDDEN");
 });
 
+test("visibleHtml keeps text when an attribute value merely contains \"hidden\"", () => {
+  const out = visibleHtml(
+    `<span title="a hidden gem">Visible</span><a href="?q=hidden">Also visible</a>` +
+      `<span data-note="display:none">Still visible</span>`,
+  );
+  expect(out).toContain("Visible");
+  expect(out).toContain("Also visible");
+  expect(out).toContain("Still visible");
+});
+
+test("visibleHtml still hides style values and the hidden attribute in any form", () => {
+  const out = visibleHtml(
+    `<p style="display:none" title="visible">HIDDEN style</p>` +
+      `<p hidden="false">HIDDEN hidden=false</p><p>Visible</p>`,
+  );
+  expect(out).toContain("Visible");
+  expect(out).not.toContain("HIDDEN");
+});
+
 test("visibleHtml drops the rest of the page after an unterminated hidden element", () => {
   const out = visibleHtml(`<p>Visible</p><div hidden><p>HIDDEN tail`);
   expect(out).toContain("Visible");
