@@ -153,7 +153,7 @@ const VOID_ELEMENTS = new Set([
 ])
 
 const HIDDEN_ATTRIBUTE = /\shidden(?=[\s=>/])/i
-const HIDDEN_STYLE = /(?:display\s*:\s*none|visibility\s*:\s*hidden)/i
+const HIDDEN_STYLE = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\b/i
 
 function isHiddenOpenTag(rawTag: string): boolean {
   if (HIDDEN_ATTRIBUTE.test(rawTag)) return true
