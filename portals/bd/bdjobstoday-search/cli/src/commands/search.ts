@@ -1,6 +1,7 @@
 import {
   buildSearchUrl,
   htmlFetch,
+  isNoResultsPage,
   parseJobCards,
   stripInvisible,
   writeError,
@@ -44,6 +45,9 @@ export async function runSearch(opts: SearchOpts): Promise<number> {
 
     const html = await htmlFetch(url)
     let cards = stripInvisible(parseJobCards(html))
+    if (cards.length === 0 && !isNoResultsPage(html)) {
+      throw new Error("Search page was not the known result or no-match page")
+    }
     if (opts.limit !== undefined && opts.limit >= 0) cards = cards.slice(0, opts.limit)
 
     if (opts.format === "table") {

@@ -8,8 +8,8 @@ Observed 2026-11-29 against `https://bdjobstoday.com`.
 https://bdjobstoday.com
 ```
 
-The site is plain server-rendered PHP. Every page is scrapable with `fetch` and
-needs no cookies, tokens or JavaScript execution.
+The search and detail pages this CLI fetches are plain server-rendered PHP.
+Those two endpoints need no cookies, tokens or JavaScript execution.
 
 ## Endpoints the CLI uses
 

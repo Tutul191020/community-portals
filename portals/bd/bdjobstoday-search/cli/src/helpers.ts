@@ -8,8 +8,8 @@
 // dependencies, the bar community-portals sets.
 //
 // robots.txt (read 2026-11-29) disallows /admin/, /cgi-bin/, /editor/,
-// /images/, /sort/ and /user/. Every path this CLI requests is outside those
-// prefixes: /search.php, /jobs.php and /job_details.php.
+// /images/, /sort/ and /user/. The only paths this CLI requests are
+// /search.php and /job_details.php, both outside those prefixes.
 
 export const BASE = "https://bdjobstoday.com"
 export const SEARCH_URL = `${BASE}/search.php`
@@ -78,17 +78,28 @@ function numericEntity(cp: number): string {
   return cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : ""
 }
 
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  rsquo: "\u2019",
+  lsquo: "\u2018",
+  rdquo: "\u201d",
+  ldquo: "\u201c",
+  ndash: "\u2013",
+  mdash: "\u2014",
+  hellip: "\u2026",
+}
+
 export function decodeHtmlEntities(text: string): string {
+  // One pass, so `&amp;lt;` stays the literal `&lt;` instead of becoming `<`.
   return text
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&apos;/g, "'")
     .replace(/&#(\d+);/g, (_, dec) => numericEntity(parseInt(dec, 10)))
     .replace(/&#[xX]([0-9a-fA-F]+);/g, (_, hex) => numericEntity(parseInt(hex, 16)))
-    .replace(/&nbsp;/g, " ")
+    .replace(/&([a-zA-Z]+);/g, (entity, name: string) => NAMED_ENTITIES[name.toLowerCase()] ?? entity)
 }
 
 /** Strip tags, decode entities, collapse whitespace. */
@@ -120,8 +131,13 @@ export function stripInvisible<T>(value: T): T {
 
 /**
  * Drop markup a browser never renders - comments, <script>/<style>/<template>
- * blocks - before tags are stripped. A plain tag strip keeps their text, which
- * hands the model words the posting's reader never saw.
+ * blocks, including an unclosed block through the end of the string - before
+ * tags are stripped. A plain tag strip keeps their text, which hands the model
+ * words the posting's reader never saw.
+ *
+ * This does not remove text hidden only by CSS or by an attribute
+ * (`display:none`, `visibility:hidden`, `hidden`, `aria-hidden`). Those can
+ * still reach the output.
  */
 export function visibleHtml(html: string): string {
   return html
@@ -168,7 +184,7 @@ export function parseJobCards(html: string): JobCard[] {
       title: a.title,
       company: company ? cleanText(company[1]) || null : null,
       location: null,
-      date: posting ? posting[1].trim() : null,
+      date: posting ? cleanText(posting[1]) || null : null,
       deadline: deadline ? cleanText(deadline[1]) || null : null,
       url: `${DETAIL_URL}?id=${a.id}`,
     })
@@ -186,6 +202,11 @@ function textLines(html: string): string[] {
 
 function fieldAfter(lines: string[], label: string): number {
   return lines.findIndex((l) => l.toLowerCase() === label.toLowerCase())
+}
+
+/** A missing id still prints the field labels, with the next label where the title would be. */
+function isFieldLabel(line: string): boolean {
+  return line.endsWith(":")
 }
 
 /**
@@ -216,6 +237,8 @@ export function parseJobDetail(html: string, id: string): JobDetail {
   if (pos < 0) return base
 
   const title = pos + 1 < lines.length ? lines[pos + 1] : ""
+  if (!title || isFieldLabel(title)) return base
+
   const published = fieldAfter(lines, "Published On:")
   const source = fieldAfter(lines, "Source:")
   const deadline = fieldAfter(lines, "Application Deadline:")

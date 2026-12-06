@@ -42,7 +42,7 @@ The CLI runs without any install because it has zero runtime dependencies.
 Errors go to **stderr** as `{"error": "...", "code": "..."}` with exit code 1.
 Codes: `MISSING_REQUIRED`, `MISSING_VALUE`, `UNKNOWN_FLAG`, `UNKNOWN_COMMAND`,
 `INVALID_FORMAT`, `INVALID_VALUE`, `INVALID_ID`, `NOT_FOUND`, `SEARCH_FAILED`,
-`DETAIL_FAILED`.
+`DETAIL_FAILED`, `UNEXPECTED`.
 
 ## Examples
 

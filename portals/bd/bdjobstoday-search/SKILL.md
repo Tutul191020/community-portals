@@ -8,8 +8,8 @@ description: >
   mention bdjobstoday.com explicitly. Invoke for questions about open positions,
   vacancies, government and private circulars, hiring in Dhaka, Chattogram or any
   other Bangladeshi district, or when the user wants to find work in Bangladesh.
-  Trigger phrases include: bdjobs, bd jobs today, bangladesh jobs, job circular
-  bd, chakri, jobs in dhaka, jobs in chattogram, govt job circular, bangladesh
+  Trigger phrases include: bd jobs today, bangladesh jobs, job circular
+  bd, jobs in dhaka, jobs in chattogram, govt job circular, bangladesh
   government job, private job bangladesh, IT jobs bangladesh, software engineer
   job dhaka, bank job circular, NGO jobs bangladesh, "are there any jobs for X in
   Bangladesh", look up this BDJobsToday posting.
@@ -46,8 +46,8 @@ bun run .agents/skills/bdjobstoday-search/cli/src/cli.ts search --query "<text>"
 ```
 
 Query syntax: space-separated words only — double quotes do not make a phrase and
-there is no OR (e.g. `--query "software engineer"` matches postings containing
-either word).
+there is no OR. A multi-word query is split into separate words (e.g.
+`--query "software engineer"` searches those words, not the phrase).
 
 Key flags:
 - `--query <text>` / `-q <text>` — keyword search over position, employer and
@@ -74,12 +74,16 @@ writes them, so `programmer` finds far more than `software engineer`, and
 `computer` catches operator and typist roles alongside IT ones. Try several short
 terms rather than one long one.
 
-**Read the deadline before recommending a job.** Every result carries the
-circular's closing date; expired circulars stay listed for a while.
+**Read the deadline before recommending a job.** A result usually carries the
+circular's closing date, but `deadline` is null when that cell does not match.
+Check for a missing deadline before recommending the job. Expired circulars
+stay listed for a while.
 
 **Natural workflow: `search` → `detail`.**
 1. `search` to get IDs, employers and deadlines.
-2. `detail <id>` for the full requirement text and source.
+2. `detail <id>` for the source and the requirement text the page actually
+   prints. On the postings checked, that text is only "Applicant must enclose
+   his/her Photograph with CV", not the full circular.
 
 **Government circulars dominate the board.** Expect many results for public
 service, teaching, health and clerical posts. Filter by title when the user wants
@@ -141,9 +145,9 @@ process exits with code `1`.
 
 ## Notes
 
-- Data comes from the public pages of `bdjobstoday.com`; `robots.txt` allows
-  `/search.php`, `/jobs.php` and `/job_details.php`, and this CLI requests
-  nothing else. Keep volume low; this is personal use, not bulk collection.
+- Data comes from the public pages of `bdjobstoday.com`. This CLI requests only
+  `/search.php` and `/job_details.php`. Keep volume low; this is personal use,
+  not bulk collection.
 - The board has no per-posting location field — circulars are national, and the
   employer or office name is the only location signal.
 - Category browsing does not work: `jobs.php` and `jobsbycategory.php` ignore

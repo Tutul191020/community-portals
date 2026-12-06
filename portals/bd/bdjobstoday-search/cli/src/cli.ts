@@ -108,6 +108,19 @@ async function main(): Promise<number> {
     }
   }
 
+  const positionals = flags._ as string[]
+  if (cmd === "search" && positionals.length > 1) {
+    writeError(
+      `Unexpected argument "${positionals[1]}". Quote a multi-word query: --query "java developer".`,
+      "INVALID_VALUE",
+    )
+    return 1
+  }
+  if (cmd === "detail" && positionals.length > 2) {
+    writeError(`Unexpected argument "${positionals[2]}". detail takes one job id.`, "INVALID_VALUE")
+    return 1
+  }
+
   if (cmd === "search") {
     const query = flagValue(flags, "query")
     if (!query) {
@@ -156,8 +169,10 @@ async function main(): Promise<number> {
 }
 
 main()
-  .then((code) => process.exit(code))
+  .then((code) => {
+    process.exitCode = code
+  })
   .catch((e) => {
     writeError(e instanceof Error ? e.message : String(e), "UNEXPECTED")
-    process.exit(1)
+    process.exitCode = 1
   })

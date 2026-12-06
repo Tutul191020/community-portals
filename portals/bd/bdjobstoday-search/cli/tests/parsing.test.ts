@@ -48,6 +48,9 @@ describe("URL builders", () => {
     expect(buildSearchUrl("quality controller", 1)).toBe(
       "https://bdjobstoday.com/search.php?q=quality+controller",
     );
+    expect(buildSearchUrl("c++ & java", 1)).toBe(
+      "https://bdjobstoday.com/search.php?q=c%2B%2B+%26+java",
+    );
   });
 });
 
@@ -58,5 +61,17 @@ describe("cleanText", () => {
 
   test("decodes a numeric character reference outside the BMP", () => {
     expect(cleanText("&#x1F600;")).toBe("\u{1F600}");
+  });
+
+  test("decodes common punctuation entities without decoding twice", () => {
+    expect(cleanText("O&rsquo;Brien &ndash; lead")).toBe("O\u2019Brien \u2013 lead");
+    expect(cleanText("&amp;lt;")).toBe("&lt;");
+  });
+});
+
+describe("posting date", () => {
+  test("normalizes entities and whitespace in the posting date", () => {
+    const html = `<a href="job_details.php?id=5">Engineer</a> Posting: 26&nbsp;Nov,&nbsp;2026`;
+    expect(parseJobCards(html)[0].date).toBe("26 Nov, 2026");
   });
 });

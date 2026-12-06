@@ -37,6 +37,13 @@ describe("parseJobDetail", () => {
     const d = parseJobDetail("<html><body><h1>404</h1></body></html>", "9");
     expect(d.isActive).toBe(false);
   });
+
+  test("marks a missing id inactive when the next label stands in for the title", () => {
+    const html = "<div>Position :</div><div>&nbsp;</div><div>No. of Vacancies:</div><div>Published On:</div><div>Source:</div>";
+    const d = parseJobDetail(html, "1");
+    expect(d.isActive).toBe(false);
+    expect(d.title).toBe("");
+  });
 });
 
 describe("extractId", () => {

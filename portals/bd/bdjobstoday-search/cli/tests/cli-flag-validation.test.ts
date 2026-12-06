@@ -50,6 +50,13 @@ describe("search flag validation", () => {
     });
   });
 
+  test("rejects a leftover positional so an unquoted multi-word query fails", async () => {
+    expect(await err(["search", "-q", "java", "developer"])).toEqual({
+      code: "INVALID_VALUE",
+      exitCode: 1,
+    });
+  });
+
   test("rejects a category flag, which the board does not support", async () => {
     // jobsbycategory.php ignores its cat parameter and returns the same
     // unfiltered list, so the portal does not expose categories at all.
@@ -71,5 +78,9 @@ describe("detail flag validation", () => {
 
   test("rejects input with no job id before making a request", async () => {
     expect(await err(["detail", "not-a-job"])).toEqual({ code: "INVALID_ID", exitCode: 1 });
+  });
+
+  test("rejects a second job id", async () => {
+    expect(await err(["detail", "123", "456"])).toEqual({ code: "INVALID_VALUE", exitCode: 1 });
   });
 });
