@@ -196,7 +196,7 @@ export function parseAttributes(rawTag: string): Map<string, string> {
         value = body.slice(valueStart, i)
       }
     }
-    attrs.set(name, value)
+    if (!attrs.has(name)) attrs.set(name, value)
   }
   return attrs
 }
