@@ -1,3 +1,4 @@
+import "./no-network";
 import { expect, test } from "bun:test";
 import { parseJobCards, stripInvisible, visibleHtml } from "../src/helpers";
 

@@ -1,3 +1,4 @@
+import "./no-network";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { join } from "node:path";
 import { runDetail } from "../src/commands/detail";

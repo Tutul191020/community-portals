@@ -1,3 +1,4 @@
+import "./no-network";
 import { afterEach, expect, test } from "bun:test";
 import { runDetail } from "../src/commands/detail";
 import { runSearch } from "../src/commands/search";

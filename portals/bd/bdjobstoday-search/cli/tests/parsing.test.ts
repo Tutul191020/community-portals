@@ -1,3 +1,4 @@
+import "./no-network";
 import { describe, expect, test } from "bun:test";
 import { buildSearchUrl, cleanText, parseJobCards } from "../src/helpers";
 import { fixture } from "./helpers";

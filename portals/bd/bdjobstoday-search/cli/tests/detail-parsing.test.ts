@@ -1,3 +1,4 @@
+import "./no-network";
 import { describe, expect, test } from "bun:test";
 import { extractId } from "../src/commands/detail";
 import { parseJobDetail } from "../src/helpers";
