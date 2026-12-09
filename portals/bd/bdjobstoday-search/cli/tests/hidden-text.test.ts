@@ -92,3 +92,94 @@ test("visibleHtml keeps aria-hidden text, which a reader still sees", () => {
   const out = visibleHtml(`<span aria-hidden="true">Visible to sighted readers</span>`);
   expect(out).toContain("Visible to sighted readers");
 });
+
+test("visibleHtml keeps a hidden element hidden when a quoted attribute holds >", () => {
+  const out = visibleHtml(`<p>Visible</p><div title="a>b" hidden>HIDDEN</div><p>after</p>`);
+  expect(out).toContain("Visible");
+  expect(out).toContain("after");
+  expect(out).not.toContain("HIDDEN");
+});
+
+test("visibleHtml hides elements a browser hides despite odd tag syntax", () => {
+  for (const html of [
+    `<div/hidden>HIDDEN</div><p>after</p>`,
+    `<o:p hidden>HIDDEN</o:p><p>after</p>`,
+    `<div hidden><div class=it's>x</div>HIDDEN</div><p>after</p>`,
+  ]) {
+    const out = visibleHtml(html);
+    expect(out).toContain("after");
+    expect(out).not.toContain("HIDDEN");
+  }
+});
+
+test("visibleHtml tokenizes attributes as a browser does", () => {
+  for (const html of [
+    `<my_el hidden>HIDDEN</my_el><p>after</p>`,
+    `<div hidden>A</div=" ="y>HIDDEN</div><p>after</p>`,
+    `<div a= "x hidden>HIDDEN</div>"><p>after</p>`,
+    `<div hidden data-x=a='b>HIDDEN</div><p class="b">after</p>`,
+    `<div style=display:none;x='y>HIDDEN</div><p class="b">after</p>`,
+    `<div x'y style=display:none;z='w>HIDDEN</div><p class="b">after</p>`,
+    `<p ="a>q='<span hidden>HIDDEN</span>'">after</p>`,
+  ]) {
+    const out = visibleHtml(html);
+    expect(out).toContain("after");
+    expect(out).not.toContain("HIDDEN");
+  }
+});
+
+test("visibleHtml stays fast on a page of unclosed tags", () => {
+  const start = performance.now();
+  visibleHtml(`<div hidden>${'<div x="" '.repeat(5000)}=">`);
+  visibleHtml(`${"<a/".repeat(20000)}=">`);
+  expect(performance.now() - start).toBeLessThan(500);
+});
+
+test("visibleHtml fails closed when a hidden element is closed by another end tag", () => {
+  for (const html of [
+    `<b><div hidden>HIDDEN</b>LEAK</div><p>after</p>`,
+    `<div hidden><table><tr><td></div>LEAK</td></tr></table></div><p>after</p>`,
+    `<span hidden><p></span>LEAK</p></span><p>after</p>`,
+    `<form hidden><div></form>LEAK</div><p>after</p>`,
+  ]) {
+    const out = visibleHtml(`<p>Visible</p>${html}`);
+    expect(out).toContain("Visible");
+    expect(out).not.toContain("LEAK");
+  }
+});
+
+test("visibleHtml drops entity-encoded hiding styles and never-rendered fallback content", () => {
+  const out = visibleHtml(
+    `<div style="display&#58;none">LEAK</div><noscript><div hidden>LEAK</div></noscript>` +
+      `<iframe>LEAK</iframe><p>after</p>`,
+  );
+  expect(out).toContain("after");
+  expect(out).not.toContain("LEAK");
+});
+
+test("visibleHtml fails closed when foreign content makes a hidden element look empty", () => {
+  for (const html of [
+    `<svg/><section hidden/>LEAK</section><p>after</p>`,
+    `<svg><math><div hidden/>LEAK</div></math></svg><p>after</p>`,
+    `<svg/><noscript/>LEAK</noscript><p>after</p>`,
+    `<section hidden><svg/><section/></section>LEAK</section><p>after</p>`,
+    `<section hidden><math/><section/></section>LEAK</section><p>after</p>`,
+  ]) {
+    expect(visibleHtml(`<p>Visible</p>${html}`)).not.toContain("LEAK");
+  }
+});
+
+test("visibleHtml treats any character reference in a style as possibly hiding", () => {
+  for (const style of ["display&colon;none", "display&#58none", "display:&Tab;none", "color:red&#59display:none"]) {
+    const out = visibleHtml(`<div style="${style}">LEAK</div><p>after</p>`);
+    expect(out).toContain("after");
+    expect(out).not.toContain("LEAK");
+  }
+});
+
+test("visibleHtml stays fast on deep nesting inside a hidden element", () => {
+  const start = performance.now();
+  const out = visibleHtml(`<div hidden>${"<div>".repeat(50000)}${"</div>".repeat(50000)}</div><p>after</p>`);
+  expect(performance.now() - start).toBeLessThan(500);
+  expect(out).not.toContain("<div");
+});

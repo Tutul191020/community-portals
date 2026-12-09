@@ -2,19 +2,25 @@ import "./no-network";
 import { afterEach, expect, test } from "bun:test";
 import { runDetail } from "../src/commands/detail";
 import { runSearch } from "../src/commands/search";
+import { fixture } from "./helpers";
 
 const originalFetch = globalThis.fetch;
 const originalWrite = process.stderr.write.bind(process.stderr);
 const originalStdout = process.stdout.write.bind(process.stdout);
 let stderr = "";
+let stdout = "";
 
 function mockFetch(body: string, status = 200): void {
   stderr = "";
+  stdout = "";
   process.stderr.write = ((chunk: string | Uint8Array) => {
     stderr += String(chunk);
     return true;
   }) as typeof process.stderr.write;
-  process.stdout.write = (() => true) as typeof process.stdout.write;
+  process.stdout.write = ((chunk: string | Uint8Array) => {
+    stdout += String(chunk);
+    return true;
+  }) as typeof process.stdout.write;
   globalThis.fetch = (async () => new Response(body, { status })) as unknown as typeof fetch;
 }
 
@@ -47,4 +53,10 @@ test("runDetail returns NOT_FOUND when the title slot is the next field label", 
   );
   expect(await runDetail({ input: "1", format: "json" })).toBe(1);
   expect(JSON.parse(stderr).code).toBe("NOT_FOUND");
+});
+
+test("runDetail renders a captured posting", async () => {
+  mockFetch(await fixture("detail.html"));
+  expect(await runDetail({ input: "294233", format: "json" })).toBe(0);
+  expect(JSON.parse(stdout).title).toBe("Technician QC/Quality Controller (QC)");
 });

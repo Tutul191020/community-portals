@@ -20,7 +20,8 @@ Those two endpoints need no cookies, tokens or JavaScript execution.
 | Job detail | `/job_details.php?id={numeric id}` |
 
 `page` is 1-indexed and omitted for page 1. A page with no matches says
-`No Active job found in your search word (...)`.
+`No Active job found in your search word (...)`. Verified 2026-12-09:
+`?q=engineer` returned 10 rows and `?q=engineer&page=2` seven different ones.
 
 ## Endpoints the CLI does not use
 
@@ -48,8 +49,15 @@ Disallow: /sort/
 Disallow: /user/
 ```
 
-Every path the CLI requests is outside those prefixes. No `Crawl-delay` is
-declared; the CLI keeps to single requests with backoff on 429/5xx.
+Every path the CLI requests is outside those prefixes, and the CLI refuses
+redirects rather than follow one into them. No `Crawl-delay` is declared; the
+CLI keeps to single requests with backoff on 429/5xx.
+
+## Terms (2026-12-09)
+
+The site publishes no terms of use: `/terms.php`, `/terms-and-conditions.php`,
+`/privacy.php`, `/privacy-policy.php` and `/about.php` return 404, and no
+search or detail page links to a terms or policy page.
 
 ## Search result markup
 
@@ -85,6 +93,6 @@ PrintView
 ```
 
 The free text between the deadline value and `Organization Information` is the
-circular's only requirement/instruction body. For newspaper circulars it is
-often short ("Applicant must enclose his/her Photograph with CV"); online
-postings carry longer text. The CLI keeps it as `description`.
+circular's only requirement/instruction body. On the postings checked,
+newspaper circulars and online postings alike, it is only "Applicant must
+enclose his/her Photograph with CV". The CLI keeps it as `description`.

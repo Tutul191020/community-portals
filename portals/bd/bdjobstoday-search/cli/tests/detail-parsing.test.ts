@@ -12,7 +12,7 @@ describe("parseJobDetail", () => {
     expect(d.id).toBe("294233");
     expect(d.title).toBe("Technician QC/Quality Controller (QC)");
     expect(d.company).toBe("GLOBAL PLATINUM INDUSTRY CO. LTD");
-    expect(d.publishedDate).toBe("26 Nov, 2026");
+    expect(d.date).toBe("26 Nov, 2026");
     expect(d.deadline).toBe("12 Dec, 2026");
     expect(d.source).toBe("BDJobsToday.com Online Job Posting");
     expect(d.url).toBe("https://bdjobstoday.com/job_details.php?id=294233");

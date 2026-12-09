@@ -29,7 +29,7 @@ country.
 
 Invoke this skill when the user wants to:
 
-- Search Bangladeshi job openings by title, skill, employer or education level
+- Search Bangladeshi job openings by job title, employer or education level
 - Find government or newspaper circulars (published and deadline dates included)
 - Read a specific posting's requirements and deadline
 - Check the Bangladeshi market for a profession, before applying
@@ -146,13 +146,18 @@ process exits with code `1`.
 ## Notes
 
 - Data comes from the public pages of `bdjobstoday.com`. This CLI requests only
-  `/search.php` and `/job_details.php`. Keep volume low; this is personal use,
-  not bulk collection.
-- The board has no per-posting location field — circulars are national, and the
-  employer or office name is the only location signal.
+  `/search.php` and `/job_details.php`, and does not follow redirects. Keep
+  volume low; this is personal use, not bulk collection.
+- Terms: no terms of use were found. `terms.php`,
+  `terms-and-conditions.php`, `privacy.php`, `privacy-policy.php` and
+  `about.php` all return 404, and no page links to terms (checked 2026-12-09).
+  With no terms clause to quote and robots.txt disallowing none of the paths
+  the CLI requests (see `url-reference.md`), the portal ships `enabled: true`.
+  Recheck if the site publishes terms.
+- The board has no per-posting location field, so `location` is always `null`.
+  Circulars are national; read the employer or office line instead.
 - Category browsing does not work: `jobs.php` and `jobsbycategory.php` ignore
   their `cat` parameter and return an unfiltered list, so the CLI does not offer
   a category flag.
-- `location` is always `null` in results; read the employer line instead.
 - The detail page prints the source (e.g. "Daily Jugantor" or "BDJobsToday.com
   Online Job Posting") so a circular can be traced back to its newspaper.

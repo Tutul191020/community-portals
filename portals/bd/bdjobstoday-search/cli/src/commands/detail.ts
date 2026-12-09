@@ -9,8 +9,6 @@ export interface DetailOpts {
 export function extractId(input: string): string | null {
   const trimmed = input.trim()
   if (/^\d+$/.test(trimmed)) return trimmed
-  const m = /job_details\.php\?id=(\d+)/i.exec(trimmed)
-  if (m) return m[1]
   const q = /[?&]id=(\d+)/.exec(trimmed)
   return q ? q[1] : null
 }
@@ -19,7 +17,7 @@ function renderPlain(d: ReturnType<typeof parseJobDetail>): string {
   const lines = [
     d.title || "(untitled)",
     `  ${d.company || "—"}`,
-    `  deadline: ${d.deadline || "—"} · posted: ${d.publishedDate || "—"} · source: ${d.source || "—"}`,
+    `  deadline: ${d.deadline || "—"} · posted: ${d.date || "—"} · source: ${d.source || "—"}`,
     `  id: ${d.id}`,
     `  ${d.url}`,
   ]
@@ -28,10 +26,7 @@ function renderPlain(d: ReturnType<typeof parseJobDetail>): string {
   return lines.join("\n")
 }
 
-export async function runDetail(
-  opts: DetailOpts,
-  fetchHtml: (url: string) => Promise<string> = htmlFetch,
-): Promise<number> {
+export async function runDetail(opts: DetailOpts): Promise<number> {
   const id = extractId(opts.input)
   if (!id) {
     writeError(`Not a job id or job_details.php URL: ${opts.input}`, "INVALID_ID")
@@ -39,11 +34,7 @@ export async function runDetail(
   }
 
   try {
-    const html = await fetchHtml(`${DETAIL_URL}?id=${id}`)
-    if (!html) {
-      writeError(`Job ${id} not found`, "NOT_FOUND")
-      return 1
-    }
+    const html = await htmlFetch(`${DETAIL_URL}?id=${id}`)
     const detail = stripInvisible(parseJobDetail(html, id))
     if (!detail.isActive) {
       writeError(`Job ${id} not found`, "NOT_FOUND")

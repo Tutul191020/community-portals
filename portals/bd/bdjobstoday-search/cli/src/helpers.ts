@@ -9,7 +9,8 @@
 //
 // robots.txt (read 2026-11-29) disallows /admin/, /cgi-bin/, /editor/,
 // /images/, /sort/ and /user/. The only paths this CLI requests are
-// /search.php and /job_details.php, both outside those prefixes.
+// /search.php and /job_details.php, both outside those prefixes, and refuses
+// redirects so it never lands anywhere else.
 
 export const BASE = "https://bdjobstoday.com"
 export const SEARCH_URL = `${BASE}/search.php`
@@ -32,7 +33,7 @@ export async function htmlFetch(url: string): Promise<string> {
         Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.9",
       },
-      redirect: "follow",
+      redirect: "error",
       signal: AbortSignal.timeout(20000),
     })
     if (response.status === 429 || response.status >= 500) {
@@ -68,7 +69,6 @@ export interface JobCard {
 
 export interface JobDetail extends JobCard {
   description: string | null
-  publishedDate: string | null
   source: string | null
   website: string | null
   isActive: boolean
@@ -96,10 +96,9 @@ const NAMED_ENTITIES: Record<string, string> = {
 
 export function decodeHtmlEntities(text: string): string {
   // One pass, so `&amp;lt;` stays the literal `&lt;` instead of becoming `<`.
-  return text
-    .replace(/&#(\d+);/g, (_, dec) => numericEntity(parseInt(dec, 10)))
-    .replace(/&#[xX]([0-9a-fA-F]+);/g, (_, hex) => numericEntity(parseInt(hex, 16)))
-    .replace(/&([a-zA-Z]+);/g, (entity, name: string) => NAMED_ENTITIES[name.toLowerCase()] ?? entity)
+  return text.replace(/&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|([a-zA-Z]+));/g, (entity, dec, hex, name) =>
+    dec ? numericEntity(parseInt(dec, 10)) : hex ? numericEntity(parseInt(hex, 16)) : (NAMED_ENTITIES[name.toLowerCase()] ?? entity),
+  )
 }
 
 /** Strip tags, decode entities, collapse whitespace. */
@@ -129,128 +128,81 @@ export function stripInvisible<T>(value: T): T {
   return value
 }
 
+const NEVER_RENDERED = new Set(["script", "style", "template", "noscript", "iframe", "noembed", "noframes"])
+const VOID_ELEMENTS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"])
+const MAX_HIDDEN_DEPTH = 256
+const HIDDEN_STYLE = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|mso-hide\s*:\s*all)\b/i
+
 /**
  * Drop markup a browser never renders - comments, <script>/<style>/<template>
- * blocks (including an unclosed block through the end of the string), and
+ * blocks, <noscript>/<iframe>/<noembed>/<noframes> fallback content, and
  * elements hidden by the `hidden` attribute or by inline
- * `display:none`/`visibility:hidden` - before tags are stripped. A plain tag
- * strip keeps their text, which hands the model words the posting's reader
- * never saw.
+ * `display:none`/`visibility:hidden`/`mso-hide:all` - before tags are stripped.
+ * A plain tag strip keeps their text, which hands the model words the
+ * posting's reader never saw. An unclosed hidden element drops the rest of the
+ * page.
+ *
+ * Bun's built-in HTMLRewriter tokenizes to the HTML spec, so odd attribute
+ * syntax cannot smuggle a hidden element past it the way it can past a regex.
+ * It does not build a browser's element tree, though, so wherever it may
+ * disagree with a browser about where a hidden region ends, this fails closed
+ * and drops the rest of the page: an element inside the region closed by a
+ * different end tag (which includes valid markup that leaves end tags out,
+ * like `<ul hidden><li>a<li>b</ul>`), a non-void element in or opening the
+ * region that it reads as empty (`<svg/><section hidden/>`,
+ * `<section hidden><svg/><section/>`), or nesting deeper than MAX_HIDDEN_DEPTH.
+ * No live board page carries hidden elements, so in practice only injected
+ * markup reaches that path. A style holding a character reference counts as
+ * hiding, since browsers decode more references than decodeHtmlEntities does.
  *
  * `aria-hidden` is intentionally not treated as hidden: it removes text from
  * the accessibility tree, not from the page.
  */
 export function visibleHtml(html: string): string {
-  const withoutNonRendered = html
-    .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
-    .replace(/<(script|style|template)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, "")
-  return stripHiddenElements(withoutNonRendered)
-}
-
-const VOID_ELEMENTS = new Set([
-  "area", "base", "br", "col", "embed", "hr", "img", "input",
-  "link", "meta", "param", "source", "track", "wbr",
-])
-
-const HIDDEN_STYLE = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\b/i
-
-/**
- * Read a start tag's attributes, skipping quoted values so text like
- * `title="a hidden gem"` is never mistaken for an attribute. Boolean
- * attributes map to "".
- */
-export function parseAttributes(rawTag: string): Map<string, string> {
-  const attrs = new Map<string, string>()
-  const body = rawTag
-    .replace(/^<\s*\/?\s*[a-zA-Z][\w:-]*/, "")
-    .replace(/\/?>\s*$/, "")
-
-  let i = 0
-  while (i < body.length) {
-    while (i < body.length && /\s/.test(body[i])) i++
-    if (i >= body.length) break
-
-    const nameStart = i
-    while (i < body.length && !/[\s=/>]/.test(body[i])) i++
-    const name = body.slice(nameStart, i).toLowerCase()
-    if (!name) {
-      i++
-      continue
-    }
-
-    while (i < body.length && /\s/.test(body[i])) i++
-    let value = ""
-    if (body[i] === "=") {
-      i++
-      while (i < body.length && /\s/.test(body[i])) i++
-      const quote = body[i]
-      if (quote === '"' || quote === "'") {
-        i++
-        const valueStart = i
-        while (i < body.length && body[i] !== quote) i++
-        value = body.slice(valueStart, i)
-        if (body[i] === quote) i++
-      } else {
-        const valueStart = i
-        while (i < body.length && !/[\s>]/.test(body[i])) i++
-        value = body.slice(valueStart, i)
-      }
-    }
-    if (!attrs.has(name)) attrs.set(name, value)
-  }
-  return attrs
-}
-
-function isHiddenOpenTag(rawTag: string): boolean {
-  const attrs = parseAttributes(rawTag)
-  // The hidden attribute hides an element whatever its value, including "false".
-  if (attrs.has("hidden")) return true
-  const style = attrs.get("style")
-  return typeof style === "string" && HIDDEN_STYLE.test(style)
-}
-
-/**
- * Remove every element whose opening tag marks it hidden, and everything it
- * contains. Tracks same-name nesting so `<div hidden><div>x</div>y</div>`
- * drops `y` too; an unterminated hidden element drops the rest of the page.
- * Other tags are left untouched.
- */
-export function stripHiddenElements(html: string): string {
-  const tagRe = /<\/?([a-zA-Z][\w:-]*)\b[^>]*>/g
-  let out = ""
-  let cursor = 0
-  let skipTag: string | null = null
-  let depth = 0
-  let m: RegExpExecArray | null
-
-  while ((m = tagRe.exec(html)) !== null) {
-    const raw = m[0]
-    const name = m[1].toLowerCase()
-    const closing = raw.startsWith("</")
-    const voidOrSelfClosing = /\/>$/.test(raw) || VOID_ELEMENTS.has(name)
-
-    if (skipTag === null) {
-      if (!closing && !voidOrSelfClosing && isHiddenOpenTag(raw)) {
-        out += html.slice(cursor, m.index)
-        skipTag = name
-        depth = 1
-      }
-      continue
-    }
-
-    if (name !== skipTag) continue
-    if (closing) {
-      depth--
-      if (depth === 0) {
-        cursor = tagRe.lastIndex
-        skipTag = null
-      }
-    } else if (!voidOrSelfClosing) {
-      depth++
-    }
-  }
-
-  return skipTag === null ? out + html.slice(cursor) : out
+  let open = 0
+  let failedClosed = false
+  let skipped = 0
+  return new HTMLRewriter()
+    .on("*", {
+      element(el) {
+        const tag = el.tagName
+        if (failedClosed) {
+          // Only the outermost element is removed, since removing every nested one is quadratic in lol-html.
+          if (skipped > 0) return
+          el.remove()
+          if (el.canHaveContent) {
+            skipped++
+            el.onEndTag(() => void skipped--)
+          }
+          return
+        }
+        const style = el.getAttribute("style")
+        const hidden =
+          NEVER_RENDERED.has(tag) ||
+          el.hasAttribute("hidden") ||
+          (style !== null && (style.includes("&") || HIDDEN_STYLE.test(style)))
+        if (open === 0 && !hidden) return
+        if (open === 0) el.remove()
+        if (!el.canHaveContent) {
+          if (!VOID_ELEMENTS.has(tag)) failedClosed = true
+          return
+        }
+        if (open >= MAX_HIDDEN_DEPTH) {
+          failedClosed = true
+          return
+        }
+        open++
+        el.onEndTag((end) => {
+          open--
+          if (end.name.toLowerCase() !== tag) failedClosed = true
+        })
+      },
+    })
+    .onDocument({
+      comments: (c) => void c.remove(),
+      text: (t) => void ((open > 0 || failedClosed) && t.remove()),
+    })
+    .transform(html)
 }
 
 const JOB_ANCHOR = /<a\b[^>]*href="[^"]*job_details\.php\?id=(\d+)"[^>]*>([\s\S]*?)<\/a>/gi
@@ -333,7 +285,6 @@ export function parseJobDetail(html: string, id: string): JobDetail {
     deadline: null,
     url,
     description: null,
-    publishedDate: null,
     source: null,
     website: null,
     isActive: false,
@@ -378,10 +329,9 @@ export function parseJobDetail(html: string, id: string): JobDetail {
     date: value(published),
     deadline: value(deadline),
     description,
-    publishedDate: value(published),
     source: value(source),
     website: value(web),
-    isActive: Boolean(title),
+    isActive: true,
   }
 }
 
